@@ -1,0 +1,13 @@
+{
+  "name": "lgi-malumfashi-form",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lgi-malumfashi-form",
+      "database_id": "700022ff-4921-4b6c-8d6b-6aa38016e92e"
+    }
+  ]
+}
