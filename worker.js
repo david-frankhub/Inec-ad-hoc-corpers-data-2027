@@ -162,6 +162,13 @@ button.go:disabled{opacity:.6;cursor:default}
 .sum div:last-child{border-bottom:0}
 .sum span{flex:0 0 120px;color:var(--muted)}
 .sum b{min-width:0;overflow-wrap:anywhere}
+.tick{width:64px;height:64px;border-radius:50%;background:var(--green);color:#fff;font-size:36px;line-height:64px;text-align:center;margin:4px auto 12px;animation:pop .45s ease}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+.done h2{text-align:center}.done .center{text-align:center;margin-bottom:6px}
+.review{display:none}.review h2{font-size:20px;color:var(--green-dark);margin-bottom:6px}
+.review .row2{display:flex;gap:10px;margin-top:6px}.review .row2 button{flex:1;padding:14px;font:inherit;font-weight:700;border-radius:4px;cursor:pointer}
+.review .edit{background:#fff;color:var(--green);border:1.5px solid var(--green)}
+.review .conf{background:var(--green);color:#fff;border:0}.review .conf:disabled{opacity:.6}
 .again{display:block;width:100%;text-align:center;background:#fff;color:var(--green);border:1.5px solid var(--green);border-radius:4px;padding:13px;font:inherit;font-weight:700;cursor:pointer}
 footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px)) 30px max(16px,env(safe-area-inset-right,0px));font-size:12.5px;color:var(--muted)}
 </style></head><body>
@@ -217,11 +224,20 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
     </form>
   </div>
 
+  <div id="review" class="card review">
+    <h2>Review your details</h2>
+    <p class="hint">Please check every line carefully. If something is wrong, tap Edit. Tap Confirm only when everything is correct.</p>
+    <div class="sum" id="rsum"></div>
+    <div class="err" id="err2"></div>
+    <div class="row2"><button class="edit" id="edit" type="button">Edit</button><button class="conf" id="conf" type="button">Confirm &amp; submit</button></div>
+  </div>
+
   <div id="done" class="card done">
-    <h2 id="doneTitle">Details received</h2>
-    <p id="doneText">Thank you. Please check that everything below is correct.</p>
+    <div class="tick">&#10003;</div>
+    <h2 id="doneTitle">Data Submission Successful &#128513;</h2>
+    <p id="doneText" class="center">Thank you. Your details have been sent to the LGI office.</p>
     <div class="sum" id="sum"></div>
-    <p class="hint" style="margin-bottom:14px">Found a mistake? Fill the form again with the same state code and your earlier entry will be replaced.</p>
+    <p class="hint" style="margin-bottom:14px">Need to change something later? Fill the form again with the same state code and your earlier entry will be replaced.</p>
     <button class="again" id="again" type="button">Fill the form again</button>
   </div>
 </div>
@@ -253,6 +269,12 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
   $("bank_name").addEventListener("change",function(){var o=this.value==="__other";$("bank_other").style.display=o?"block":"none";if(o)$("bank_other").focus();});
   $("account_no").addEventListener("input",function(){this.value=this.value.replace(/\D/g,"");});
   F.forEach(function(id){var el=$(id);if(!el)return;el.addEventListener("blur",function(){if(val(id)!=="")mark(id,!ok(id,val(id)));});el.addEventListener("input",function(){var w=document.querySelector('[data-f="'+id+'"]');if(w&&w.classList.contains("bad")&&ok(id,val(id)))mark(id,false);});});
+  var pending=null;
+  function tc(x){return x.toLowerCase().replace(/(^|[ -])([a-z])/g,function(m,a,c){return a+c.toUpperCase();});}
+  function preview(b){var p=b.phone.replace(/[\s-]/g,"");if(/^\+?234\d{10}$/.test(p))p="0"+p.replace(/^\+?234/,"");
+    return{state_code:b.state_code.toUpperCase().replace(/\s/g,""),name:tc(b.name),inec_no:b.inec_no.toUpperCase().replace(/\s/g,""),bank_name:b.bank_name,account_no:b.account_no.replace(/\D/g,""),phone:p,ppa:tc(b.ppa),email:b.email};}
+  function fill(el,d){var L=[["State code","state_code"],["Name","name"],["INEC number","inec_no"],["Bank","bank_name"],["Account number","account_no"],["Phone","phone"],["PPA","ppa"],["Email","email"]];
+    el.innerHTML="";L.forEach(function(p){var d2=document.createElement("div");var sp=document.createElement("span");sp.textContent=p[0];var bb=document.createElement("b");bb.textContent=d[p[1]]||"";d2.appendChild(sp);d2.appendChild(bb);el.appendChild(d2);});}
   function showErr(t){var e=$("err");e.textContent=t;e.style.display=t?"block":"none";if(t)e.scrollIntoView({behavior:"smooth",block:"center"});}
   $("f").addEventListener("submit",function(ev){
     ev.preventDefault();showErr("");
@@ -260,23 +282,26 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
     F.forEach(function(id){var b=!ok(id,val(id));mark(id,b);if(b&&!bad){bad=true;var t=$(id==="bank_name"&&$("bank_name").value==="__other"?"bank_other":id);t.focus();}});
     if(bad){showErr("Please correct the fields marked in red.");return;}
     var body={website:$("website").value};F.forEach(function(id){body[id]=val(id);});
-    var btn=$("go");btn.disabled=true;btn.textContent="Submitting...";
-    fetch("/api/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    pending=body;
+    var pv=preview(body);fill($("rsum"),pv);
+    $("err2").style.display="none";
+    $("formCard").style.display="none";$("review").style.display="block";window.scrollTo(0,0);
+  });
+  $("edit").addEventListener("click",function(){$("review").style.display="none";$("formCard").style.display="block";window.scrollTo(0,0);});
+  $("conf").addEventListener("click",function(){
+    if(!pending)return;var btn=$("conf");btn.disabled=true;btn.textContent="Submitting...";
+    fetch("/api/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(pending)})
       .then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})
       .then(function(x){
-        btn.disabled=false;btn.textContent="Submit my details";
-        if(!x.j.ok){showErr(x.j.error||"Something went wrong. Please try again.");return;}
-        var d=x.j.data||body;
-        $("doneTitle").textContent=x.j.updated?"Details updated":"Details received";
-        $("doneText").textContent=x.j.updated?"Your earlier entry for this state code has been replaced.":"Thank you. Please check that everything below is correct.";
-        var L=[["State code","state_code"],["Name","name"],["INEC number","inec_no"],["Bank","bank_name"],["Account number","account_no"],["Phone","phone"],["PPA","ppa"],["Email","email"]];
-        var h="";L.forEach(function(p){var d2=document.createElement("div");var s=document.createElement("span");s.textContent=p[0];var b=document.createElement("b");b.textContent=d[p[1]]||"";d2.appendChild(s);d2.appendChild(b);h+=d2.outerHTML;});
-        $("sum").innerHTML=h;
-        $("formCard").style.display="none";$("done").style.display="block";window.scrollTo(0,0);
+        btn.disabled=false;btn.textContent="Confirm & submit";
+        if(!x.j.ok){var e=$("err2");e.textContent=x.j.error||"Something went wrong. Please try again.";e.style.display="block";return;}
+        fill($("sum"),x.j.data||preview(pending));
+        $("doneText").textContent=x.j.updated?"Your earlier entry for this state code has been replaced.":"Thank you. Your details have been sent to the LGI office.";
+        $("review").style.display="none";$("done").style.display="block";window.scrollTo(0,0);
       })
-      .catch(function(){btn.disabled=false;btn.textContent="Submit my details";showErr("No network. Check your connection and try again.");});
+      .catch(function(){btn.disabled=false;btn.textContent="Confirm & submit";var e=$("err2");e.textContent="No network. Check your connection and try again.";e.style.display="block";});
   });
-  $("again").addEventListener("click",function(){$("f").reset();$("bank_other").style.display="none";$("done").style.display="none";$("formCard").style.display="block";window.scrollTo(0,0);});
+  $("again").addEventListener("click",function(){$("f").reset();pending=null;$("bank_other").style.display="none";$("done").style.display="none";$("formCard").style.display="block";window.scrollTo(0,0);});
 })();
 </script>
 </body></html>`;
