@@ -180,16 +180,16 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
       <div class="hp"><label>Website<input type="text" name="website" id="website" tabindex="-1" autocomplete="off"></label></div>
 
       <div class="field" data-f="state_code"><label for="state_code">State code <i>*</i></label>
-        <input id="state_code" inputmode="text" autocapitalize="characters" placeholder="KT/26B/1589" maxlength="20">
+        <input id="state_code" inputmode="text" autocapitalize="characters" placeholder="KT/26B/0001" maxlength="20">
         <div class="hint">If you submit again with the same state code, your earlier entry is replaced.</div>
         <div class="msg">Use the format KT/26B/1589.</div></div>
 
       <div class="field" data-f="name"><label for="name">Full name <i>*</i></label>
-        <input id="name" autocapitalize="words" autocomplete="name" placeholder="Surname First name" maxlength="90">
+        <input id="name" autocapitalize="words" autocomplete="name" placeholder="Surname First" maxlength="90">
         <div class="msg">Enter your full name, letters only.</div></div>
 
       <div class="field" data-f="inec_no"><label for="inec_no">INEC number <i>*</i></label>
-        <input id="inec_no" autocapitalize="characters" placeholder="KAT_20267087909" maxlength="30">
+        <input id="inec_no" autocapitalize="characters" placeholder="KAT_20261234567" maxlength="30">
         <div class="msg">Enter your INEC number, for example KAT_20267087909.</div></div>
 
       <div class="field" data-f="bank_name"><label for="bank_name">Bank name <i>*</i></label>
@@ -202,7 +202,7 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
         <div class="msg">Account number must be exactly 10 digits.</div></div>
 
       <div class="field" data-f="phone"><label for="phone">Phone number <i>*</i></label>
-        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08133820482" maxlength="16">
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08123456789" maxlength="16">
         <div class="msg">Phone number must be 11 digits, like 08133820482.</div></div>
 
       <div class="field" data-f="ppa"><label for="ppa">PPA (place of primary assignment) <i>*</i></label>
