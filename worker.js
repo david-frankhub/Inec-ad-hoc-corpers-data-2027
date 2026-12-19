@@ -155,8 +155,10 @@ button.go{width:100%;background:var(--green);color:#fff;border:0;border-radius:4
 button.go:hover{background:var(--green-dark)}
 button.go:disabled{opacity:.6;cursor:default}
 .err{background:#fbeceb;border:1px solid #e3b4af;color:var(--warn);padding:12px 14px;border-radius:4px;font-size:14px;margin-bottom:16px;display:none}
-.done{display:none}
-.done h2{font-size:20px;color:var(--green-dark);margin-bottom:6px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center;padding:20px}
+.pop{background:#fff;border-radius:14px;width:100%;max-width:300px;aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);animation:pop .4s ease}
+.pop h2{font-size:20px;color:var(--green-dark);margin:2px 0 18px;text-align:center}
+.pop .tick{margin:0 auto 14px}
 .sum{margin:16px 0;border:1px solid var(--line);border-radius:4px}
 .sum div{display:flex;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14.5px}
 .sum div:last-child{border-bottom:0}
@@ -164,7 +166,6 @@ button.go:disabled{opacity:.6;cursor:default}
 .sum b{min-width:0;overflow-wrap:anywhere}
 .tick{width:64px;height:64px;border-radius:50%;background:var(--green);color:#fff;font-size:36px;line-height:64px;text-align:center;margin:4px auto 12px;animation:pop .45s ease}
 @keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
-.done h2{text-align:center}.done .center{text-align:center;margin-bottom:6px}
 .review{display:none}.review h2{font-size:20px;color:var(--green-dark);margin-bottom:6px}
 .review .row2{display:flex;gap:10px;margin-top:6px}.review .row2 button{flex:1;padding:14px;font:inherit;font-weight:700;border-radius:4px;cursor:pointer}
 .review .edit{background:#fff;color:var(--green);border:1.5px solid var(--green)}
@@ -232,13 +233,12 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
     <div class="row2"><button class="edit" id="edit" type="button">Edit</button><button class="conf" id="conf" type="button">Confirm &amp; submit</button></div>
   </div>
 
-  <div id="done" class="card done">
-    <div class="tick">&#10003;</div>
-    <h2 id="doneTitle">Data Submission Successful &#128513;</h2>
-    <p id="doneText" class="center">Thank you. Your details have been sent to the LGI office.</p>
-    <div class="sum" id="sum"></div>
-    <p class="hint" style="margin-bottom:14px">Need to change something later? Fill the form again with the same state code and your earlier entry will be replaced.</p>
-    <button class="again" id="again" type="button">Fill the form again</button>
+  <div id="done" class="modal" role="dialog" aria-modal="true">
+    <div class="pop">
+      <div class="tick">&#10003;</div>
+      <h2 id="doneTitle">Data Submission Successful &#128513;</h2>
+      <button class="again" id="again" type="button">OK</button>
+    </div>
   </div>
 </div>
 <footer>Your details are used only for the 2027 election duty arrangements of Malumfashi LGA and are seen only by the LGI office.</footer>
@@ -295,9 +295,7 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
       .then(function(x){
         btn.disabled=false;btn.textContent="Confirm & submit";
         if(!x.j.ok){var e=$("err2");e.textContent=x.j.error||"Something went wrong. Please try again.";e.style.display="block";return;}
-        fill($("sum"),x.j.data||preview(pending));
-        $("doneText").textContent=x.j.updated?"Your earlier entry for this state code has been replaced.":"Thank you. Your details have been sent to the LGI office.";
-        $("review").style.display="none";$("done").style.display="block";window.scrollTo(0,0);
+        $("review").style.display="none";$("done").style.display="flex";
       })
       .catch(function(){btn.disabled=false;btn.textContent="Confirm & submit";var e=$("err2");e.textContent="No network. Check your connection and try again.";e.style.display="block";});
   });
