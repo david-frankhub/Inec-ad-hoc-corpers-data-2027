@@ -18,7 +18,10 @@ function clean(b) {
   const s = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
   const out = {
     state_code: s(b.state_code, 20).toUpperCase().replace(/\s/g, ""),
-    name: s(b.name, 90).toLowerCase().replace(/(^|[ -])([a-z])/g, (m, a, c) => a + c.toUpperCase()),
+    surname: s(b.surname, 40).toLowerCase().replace(/(^|[ -])([a-z])/g, (m, a, c) => a + c.toUpperCase()),
+    first_name: s(b.first_name, 40).toLowerCase().replace(/(^|[ -])([a-z])/g, (m, a, c) => a + c.toUpperCase()),
+    middle_name: s(b.middle_name, 40).toLowerCase().replace(/(^|[ -])([a-z])/g, (m, a, c) => a + c.toUpperCase()),
+    name: "",
     inec_no: s(b.inec_no, 30).toUpperCase().replace(/\s/g, ""),
     bank_name: s(b.bank_name, 60),
     account_no: s(b.account_no, 20).replace(/\D/g, ""),
@@ -26,12 +29,16 @@ function clean(b) {
     ppa: s(b.ppa, 120).toLowerCase().replace(/(^|[ -])([a-z])/g, (m, a, c) => a + c.toUpperCase()),
     email: s(b.email, 120).toLowerCase(),
   };
+  out.name = [out.surname, out.first_name, out.middle_name].filter(Boolean).join(" ");
   if (/^\+?234\d{10}$/.test(out.phone)) out.phone = "0" + out.phone.replace(/^\+?234/, "");
   return out;
 }
 function check(d) {
   if (!STATE_RE.test(d.state_code)) return "State code looks wrong. Use the format KT/26B/1589.";
-  if (!/^[A-Za-z][A-Za-z .'-]{2,89}$/.test(d.name)) return "Enter your full name, letters only.";
+  const NM = /^[A-Za-z][A-Za-z'-]{1,39}$/;
+  if (!NM.test(d.surname)) return "Enter your surname, letters only.";
+  if (!NM.test(d.first_name)) return "Enter your first name, letters only.";
+  if (d.middle_name && !NM.test(d.middle_name)) return "Middle name: letters only, or leave it blank.";
   if (d.inec_no && !/^[A-Z0-9_\/-]{6,30}$/.test(d.inec_no)) return "INEC number looks wrong. Example: KAT_20267087909.";
   if (d.bank_name.length < 2) return "Choose your bank.";
   if (!/^\d{10}$/.test(d.account_no)) return "Account number must be exactly 10 digits.";
@@ -77,9 +84,9 @@ export default {
       try {
         const old = await env.DB.prepare("SELECT id FROM submissions WHERE state_code = ?").bind(d.state_code).first();
         await env.DB.prepare(
-          "INSERT INTO submissions (state_code,name,inec_no,bank_name,account_no,phone,ppa,email) VALUES (?,?,?,?,?,?,?,?) " +
-          "ON CONFLICT(state_code) DO UPDATE SET name=excluded.name, inec_no=excluded.inec_no, bank_name=excluded.bank_name, account_no=excluded.account_no, phone=excluded.phone, ppa=excluded.ppa, email=excluded.email, updated_at=datetime('now')"
-        ).bind(d.state_code, d.name, d.inec_no, d.bank_name, d.account_no, d.phone, d.ppa, d.email).run();
+          "INSERT INTO submissions (state_code,name,surname,first_name,middle_name,inec_no,bank_name,account_no,phone,ppa,email) VALUES (?,?,?,?,?,?,?,?,?,?,?) " +
+          "ON CONFLICT(state_code) DO UPDATE SET name=excluded.name, surname=excluded.surname, first_name=excluded.first_name, middle_name=excluded.middle_name, inec_no=excluded.inec_no, bank_name=excluded.bank_name, account_no=excluded.account_no, phone=excluded.phone, ppa=excluded.ppa, email=excluded.email, updated_at=datetime('now')"
+        ).bind(d.state_code, d.name, d.surname, d.first_name, d.middle_name, d.inec_no, d.bank_name, d.account_no, d.phone, d.ppa, d.email).run();
         return json({ ok: true, updated: !!old, data: d });
       } catch (e) {
         return json({ error: "Could not save right now. Please try again." }, 500);
@@ -88,7 +95,7 @@ export default {
 
     if (p === "/api/admin/list" && req.method === "POST") {
       if (!(await isAdmin(req, env))) { await new Promise((r) => setTimeout(r, 400)); return json({ error: "Wrong password." }, 401); }
-      const { results } = await env.DB.prepare("SELECT id,state_code,name,inec_no,bank_name,account_no,phone,ppa,email,created_at,updated_at FROM submissions ORDER BY id ASC").all();
+      const { results } = await env.DB.prepare("SELECT id,state_code,name,surname,first_name,middle_name,inec_no,bank_name,account_no,phone,ppa,email,created_at,updated_at FROM submissions ORDER BY id ASC").all();
       return json({ rows: results || [] });
     }
     if (p === "/api/admin/delete" && req.method === "POST") {
@@ -192,9 +199,17 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
         <div class="hint">If you submit again with the same state code, your earlier entry is replaced.</div>
         <div class="msg">Use the format KT/26B/1589.</div></div>
 
-      <div class="field" data-f="name"><label for="name">Full name <i>*</i></label>
-        <input id="name" autocapitalize="words" autocomplete="name" placeholder="Surname First" maxlength="90">
-        <div class="msg">Enter your full name, letters only.</div></div>
+      <div class="field" data-f="surname"><label for="surname">Surname <i>*</i></label>
+        <input id="surname" autocapitalize="words" autocomplete="family-name" placeholder="Surname" maxlength="40">
+        <div class="msg">Enter your surname, letters only.</div></div>
+
+      <div class="field" data-f="first_name"><label for="first_name">First name <i>*</i></label>
+        <input id="first_name" autocapitalize="words" autocomplete="given-name" placeholder="First name" maxlength="40">
+        <div class="msg">Enter your first name, letters only.</div></div>
+
+      <div class="field" data-f="middle_name"><label for="middle_name">Middle name <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+        <input id="middle_name" autocapitalize="words" autocomplete="additional-name" placeholder="Middle name" maxlength="40">
+        <div class="msg">Letters only, or leave it blank.</div></div>
 
       <div class="field" data-f="inec_no"><label for="inec_no">INEC number <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
         <input id="inec_no" autocapitalize="characters" placeholder="KAT_20261234567" maxlength="30">
@@ -247,7 +262,7 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)};
-  var F=["state_code","name","inec_no","bank_name","account_no","phone","ppa","email"];
+  var F=["state_code","surname","first_name","middle_name","inec_no","bank_name","account_no","phone","ppa","email"];
   var STATE=/^[A-Z]{2}\/\d{2}[A-C]\/\d{3,5}$/;
   function val(id){
     if(id==="bank_name"){var s=$("bank_name").value;return s==="__other"?$("bank_other").value.trim():s;}
@@ -256,7 +271,8 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
   function ok(id,v){
     switch(id){
       case "state_code": return STATE.test(v.toUpperCase().replace(/\s/g,""));
-      case "name": return /^[A-Za-z][A-Za-z .'-]{2,89}$/.test(v);
+      case "surname": case "first_name": return /^[A-Za-z][A-Za-z'-]{1,39}$/.test(v);
+      case "middle_name": return v===""||/^[A-Za-z][A-Za-z'-]{1,39}$/.test(v);
       case "inec_no": return v==="" || /^[A-Za-z0-9_\/-]{6,30}$/.test(v.replace(/\s/g,""));
       case "bank_name": return v.length>=2;
       case "account_no": return /^\d{10}$/.test(v.replace(/\D/g,""));
@@ -273,9 +289,9 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
   var pending=null;
   function tc(x){return x.toLowerCase().replace(/(^|[ -])([a-z])/g,function(m,a,c){return a+c.toUpperCase();});}
   function preview(b){var p=b.phone.replace(/[\s-]/g,"");if(/^\+?234\d{10}$/.test(p))p="0"+p.replace(/^\+?234/,"");
-    return{state_code:b.state_code.toUpperCase().replace(/\s/g,""),name:tc(b.name),inec_no:b.inec_no.toUpperCase().replace(/\s/g,""),bank_name:b.bank_name,account_no:b.account_no.replace(/\D/g,""),phone:p,ppa:tc(b.ppa),email:b.email};}
-  function fill(el,d){var L=[["State code","state_code"],["Name","name"],["INEC number","inec_no"],["Bank","bank_name"],["Account number","account_no"],["Phone","phone"],["PPA","ppa"],["Email","email"]];
-    el.innerHTML="";L.forEach(function(p){var d2=document.createElement("div");var sp=document.createElement("span");sp.textContent=p[0];var bb=document.createElement("b");bb.textContent=d[p[1]]||(p[1]==="inec_no"?"Not provided":"");d2.appendChild(sp);d2.appendChild(bb);el.appendChild(d2);});}
+    return{state_code:b.state_code.toUpperCase().replace(/\s/g,""),surname:tc(b.surname),first_name:tc(b.first_name),middle_name:tc(b.middle_name),inec_no:b.inec_no.toUpperCase().replace(/\s/g,""),bank_name:b.bank_name,account_no:b.account_no.replace(/\D/g,""),phone:p,ppa:tc(b.ppa),email:b.email};}
+  function fill(el,d){var L=[["State code","state_code"],["Surname","surname"],["First name","first_name"],["Middle name","middle_name"],["INEC number","inec_no"],["Bank","bank_name"],["Account number","account_no"],["Phone","phone"],["PPA","ppa"],["Email","email"]];
+    el.innerHTML="";L.forEach(function(p){var d2=document.createElement("div");var sp=document.createElement("span");sp.textContent=p[0];var bb=document.createElement("b");bb.textContent=d[p[1]]||(p[1]==="inec_no"?"Not provided":p[1]==="middle_name"?"-":"");d2.appendChild(sp);d2.appendChild(bb);el.appendChild(d2);});}
   function showErr(t){var e=$("err");e.textContent=t;e.style.display=t?"block":"none";if(t)e.scrollIntoView({behavior:"smooth",block:"center"});}
   $("f").addEventListener("submit",function(ev){
     ev.preventDefault();showErr("");
@@ -326,7 +342,7 @@ button.del{background:#fff;color:var(--warn);border-color:#d9aaa5;padding:6px 10
 #app{display:none}
 .stat{font-size:14px;color:var(--muted)}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
-table{border-collapse:collapse;width:100%;min-width:980px;font-size:13.5px}
+table{border-collapse:collapse;width:100%;min-width:1150px;font-size:13.5px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{background:var(--green-soft);color:var(--green-dark);position:sticky;top:0;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 td.m{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
@@ -343,6 +359,7 @@ td.m{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
   <div id="app">
     <div class="row">
       <div class="grow"><input id="q" placeholder="Search name, state code, PPA, phone..."></div>
+      <select id="inecf" style="width:auto;min-width:170px"><option value="all">All entries</option><option value="with">With INEC number</option><option value="without">Without INEC number</option></select>
       <button id="csv">Download CSV</button>
       <button id="pdf" class="alt">Download PDF</button>
       <button id="refresh" class="alt">Refresh</button>
@@ -350,7 +367,7 @@ td.m{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
     <p class="stat" id="stat" style="margin-bottom:10px"></p>
     <div class="err" id="aerr"></div>
     <div class="tw"><table><thead><tr>
-      <th>S/N</th><th>State code</th><th>Name</th><th>INEC no.</th><th>Bank</th><th>Account no.</th><th>Phone</th><th>PPA</th><th>Email</th><th></th>
+      <th>S/N</th><th>State code</th><th>Surname</th><th>First name</th><th>Middle name</th><th>INEC no.</th><th>Bank</th><th>Account no.</th><th>Phone</th><th>PPA</th><th>Email</th><th></th>
     </tr></thead><tbody id="tb"></tbody></table></div>
   </div>
 </main>
@@ -370,16 +387,20 @@ td.m{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
     }).catch(function(){$("lerr").textContent="No network. Try again.";$("aerr").textContent="No network. Try again.";});
   }
   function filtered(){
-    var q=$("q").value.trim().toLowerCase();
-    if(!q)return ROWS;
-    return ROWS.filter(function(r){return[r.state_code,r.name,r.inec_no,r.bank_name,r.account_no,r.phone,r.ppa,r.email].join(" ").toLowerCase().indexOf(q)>-1;});
+    var q=$("q").value.trim().toLowerCase(),f=$("inecf").value;
+    var base=ROWS.filter(function(r){var has=!!(r.inec_no&&String(r.inec_no).trim());return f==="all"||(f==="with"?has:!has);});
+    if(!q)return base;
+    return base.filter(function(r){return[r.state_code,r.surname,r.first_name,r.middle_name,r.inec_no,r.bank_name,r.account_no,r.phone,r.ppa,r.email].join(" ").toLowerCase().indexOf(q)>-1;});
   }
   function cell(tr,t,cls){var td=document.createElement("td");td.textContent=t;if(cls)td.className=cls;tr.appendChild(td);}
+  function sn(r,rows){return ($("inecf").value==="all"?ROWS:rows).indexOf(r)+1;}
+  function tag(){var f=$("inecf").value;return f==="with"?"-with-inec":f==="without"?"-without-inec":"";}
+  function tagTxt(){var f=$("inecf").value;return f==="with"?" - With INEC number":f==="without"?" - Without INEC number":"";}
   function render(){
     var rows=filtered(),tb=$("tb");tb.textContent="";
     rows.forEach(function(r){
       var tr=document.createElement("tr");
-      cell(tr,String(ROWS.indexOf(r)+1));cell(tr,r.state_code,"m");cell(tr,r.name);cell(tr,r.inec_no,"m");cell(tr,r.bank_name);cell(tr,r.account_no,"m");cell(tr,r.phone,"m");cell(tr,r.ppa);cell(tr,r.email);
+      cell(tr,String(sn(r,rows)));cell(tr,r.state_code,"m");cell(tr,r.surname);cell(tr,r.first_name);cell(tr,r.middle_name);cell(tr,r.inec_no,"m");cell(tr,r.bank_name);cell(tr,r.account_no,"m");cell(tr,r.phone,"m");cell(tr,r.ppa);cell(tr,r.email);
       var td=document.createElement("td");var b=document.createElement("button");b.className="del";b.textContent="Delete";
       b.addEventListener("click",function(){
         if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to delete";setTimeout(function(){b.dataset.sure="";b.textContent="Delete";},3000);return;}
@@ -387,30 +408,31 @@ td.m{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
       });
       td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);
     });
-    $("stat").textContent=ROWS.length+" submitted"+(rows.length!==ROWS.length?" ("+rows.length+" shown)":"");
+    $("stat").textContent=ROWS.length+" submitted, "+ROWS.filter(function(r){return r.inec_no&&String(r.inec_no).trim();}).length+" with INEC number, "+ROWS.filter(function(r){return !(r.inec_no&&String(r.inec_no).trim());}).length+" without"+(rows.length!==ROWS.length?" ("+rows.length+" shown)":"");
   }
   function stamp(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
   function save(blob,name){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);}
-  var HEAD=["S/N","State Code","Name","INEC No","Bank Name","Account No","Phone No","PPA","Email"];
-  function line(r,i){return[String(i+1),r.state_code,r.name,r.inec_no,r.bank_name,r.account_no,r.phone,r.ppa,r.email];}
+  var HEAD=["S/N","State Code","Surname","First Name","Middle Name","INEC No","Bank Name","Account No","Phone No","PPA","Email"];
+  function line(r,i){return[String(i+1),r.state_code,r.surname,r.first_name,r.middle_name,r.inec_no,r.bank_name,r.account_no,r.phone,r.ppa,r.email];}
   $("csv").addEventListener("click",function(){
     var rows=filtered();
     function esc(v,txt){v=String(v==null?"":v).replace(/"/g,'""');return txt?'="'+v+'"':'"'+v+'"';}
     var out=[HEAD.map(function(h){return esc(h)}).join(",")];
-    rows.forEach(function(r){var l=line(r,ROWS.indexOf(r));out.push(l.map(function(v,k){return esc(v,k===5||k===6);}).join(","));});
-    save(new Blob(["\ufeff"+out.join("\r\n")],{type:"text/csv;charset=utf-8"}),"malumfashi-lga-corps-members-"+stamp()+".csv");
+    rows.forEach(function(r){var l=line(r,sn(r,rows)-1);out.push(l.map(function(v,k){return esc(v,k===7||k===8);}).join(","));});
+    save(new Blob(["\ufeff"+out.join("\r\n")],{type:"text/csv;charset=utf-8"}),"malumfashi-lga-corps-members"+tag()+"-"+stamp()+".csv");
   });
   $("pdf").addEventListener("click",function(){
     if(!window.jspdf||!window.jspdf.jsPDF){$("aerr").textContent="PDF tool did not load. Check your network and refresh.";return;}
     var rows=filtered();
     var doc=new window.jspdf.jsPDF({orientation:"landscape",unit:"pt",format:"a4"});
-    doc.setFontSize(14);doc.text("Malumfashi LGA: Corps Member Data (2027 Election)",40,38);
+    doc.setFontSize(14);doc.text("Malumfashi LGA: Corps Member Data (2027 Election)"+tagTxt(),40,38);
     doc.setFontSize(9.5);doc.text("Collected by LGI Malumfashi, Alh. Isma'il Abdulrazaq Tsiga   |   "+rows.length+" entries   |   "+stamp(),40,54);
-    doc.autoTable({head:[HEAD],body:rows.map(function(r){return line(r,ROWS.indexOf(r));}),startY:66,theme:"grid",styles:{fontSize:8,cellPadding:3,overflow:"linebreak"},headStyles:{fillColor:[10,107,60],textColor:255},columnStyles:{0:{cellWidth:28}},margin:{left:40,right:40},
+    doc.autoTable({head:[HEAD],body:rows.map(function(r){return line(r,sn(r,rows)-1);}),startY:66,theme:"grid",styles:{fontSize:8,cellPadding:3,overflow:"linebreak"},headStyles:{fillColor:[10,107,60],textColor:255},columnStyles:{0:{cellWidth:28}},margin:{left:40,right:40},
       didDrawPage:function(d){doc.setFontSize(8);doc.text("Page "+doc.internal.getNumberOfPages(),doc.internal.pageSize.getWidth()-70,doc.internal.pageSize.getHeight()-18);}});
-    doc.save("malumfashi-lga-corps-members-"+stamp()+".pdf");
+    doc.save("malumfashi-lga-corps-members"+tag()+"-"+stamp()+".pdf");
   });
   $("q").addEventListener("input",render);
+  $("inecf").addEventListener("change",render);
   $("refresh").addEventListener("click",load);
   $("enter").addEventListener("click",function(){KEY=$("pw").value;try{sessionStorage.setItem("lgikey",KEY);}catch(e){}$("lerr").textContent="";load();});
   $("pw").addEventListener("keydown",function(e){if(e.key==="Enter")$("enter").click();});
