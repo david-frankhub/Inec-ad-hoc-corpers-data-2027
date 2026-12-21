@@ -404,7 +404,7 @@ td.m{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
     var rows=filtered();
     var doc=new window.jspdf.jsPDF({orientation:"landscape",unit:"pt",format:"a4"});
     doc.setFontSize(14);doc.text("Malumfashi LGA: Corps Member Data (2027 Election)",40,38);
-    doc.setFontSize(9.5);doc.text("Collected for LGI Malumfashi, Alh. Isma'il Abdulrazaq Tsiga   |   "+rows.length+" entries   |   "+stamp(),40,54);
+    doc.setFontSize(9.5);doc.text("Collected by LGI Malumfashi, Alh. Isma'il Abdulrazaq Tsiga   |   "+rows.length+" entries   |   "+stamp(),40,54);
     doc.autoTable({head:[HEAD],body:rows.map(function(r){return line(r,ROWS.indexOf(r));}),startY:66,theme:"grid",styles:{fontSize:8,cellPadding:3,overflow:"linebreak"},headStyles:{fillColor:[10,107,60],textColor:255},columnStyles:{0:{cellWidth:28}},margin:{left:40,right:40},
       didDrawPage:function(d){doc.setFontSize(8);doc.text("Page "+doc.internal.getNumberOfPages(),doc.internal.pageSize.getWidth()-70,doc.internal.pageSize.getHeight()-18);}});
     doc.save("malumfashi-lga-corps-members-"+stamp()+".pdf");
