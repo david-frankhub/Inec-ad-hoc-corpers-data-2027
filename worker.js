@@ -32,7 +32,7 @@ function clean(b) {
 function check(d) {
   if (!STATE_RE.test(d.state_code)) return "State code looks wrong. Use the format KT/26B/1589.";
   if (!/^[A-Za-z][A-Za-z .'-]{2,89}$/.test(d.name)) return "Enter your full name, letters only.";
-  if (!/^[A-Z0-9_\/-]{6,30}$/.test(d.inec_no)) return "INEC number looks wrong. Example: KAT_20267087909.";
+  if (d.inec_no && !/^[A-Z0-9_\/-]{6,30}$/.test(d.inec_no)) return "INEC number looks wrong. Example: KAT_20267087909.";
   if (d.bank_name.length < 2) return "Choose your bank.";
   if (!/^\d{10}$/.test(d.account_no)) return "Account number must be exactly 10 digits.";
   if (!/^0\d{10}$/.test(d.phone)) return "Phone number must be 11 digits, like 08133820482.";
@@ -196,9 +196,10 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
         <input id="name" autocapitalize="words" autocomplete="name" placeholder="Surname First" maxlength="90">
         <div class="msg">Enter your full name, letters only.</div></div>
 
-      <div class="field" data-f="inec_no"><label for="inec_no">INEC number <i>*</i></label>
+      <div class="field" data-f="inec_no"><label for="inec_no">INEC number <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
         <input id="inec_no" autocapitalize="characters" placeholder="KAT_20261234567" maxlength="30">
-        <div class="msg">Enter your INEC number, for example KAT_20267087909.</div></div>
+        <div class="hint">Leave blank if you don't have one yet. Please don't type a fake number.</div>
+        <div class="msg">Enter your INEC number, for example KAT_20261234567, or leave it blank.</div></div>
 
       <div class="field" data-f="bank_name"><label for="bank_name">Bank name <i>*</i></label>
         <select id="bank_name"><option value="">Choose your bank</option>` + BANK_OPTIONS + String.raw`<option value="__other">Other bank</option></select>
@@ -256,7 +257,7 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
     switch(id){
       case "state_code": return STATE.test(v.toUpperCase().replace(/\s/g,""));
       case "name": return /^[A-Za-z][A-Za-z .'-]{2,89}$/.test(v);
-      case "inec_no": return /^[A-Za-z0-9_\/-]{6,30}$/.test(v.replace(/\s/g,""));
+      case "inec_no": return v==="" || /^[A-Za-z0-9_\/-]{6,30}$/.test(v.replace(/\s/g,""));
       case "bank_name": return v.length>=2;
       case "account_no": return /^\d{10}$/.test(v.replace(/\D/g,""));
       case "phone": var p=v.replace(/[\s-]/g,"");return /^0\d{10}$/.test(p)||/^\+?234\d{10}$/.test(p);
@@ -274,7 +275,7 @@ footer{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left
   function preview(b){var p=b.phone.replace(/[\s-]/g,"");if(/^\+?234\d{10}$/.test(p))p="0"+p.replace(/^\+?234/,"");
     return{state_code:b.state_code.toUpperCase().replace(/\s/g,""),name:tc(b.name),inec_no:b.inec_no.toUpperCase().replace(/\s/g,""),bank_name:b.bank_name,account_no:b.account_no.replace(/\D/g,""),phone:p,ppa:tc(b.ppa),email:b.email};}
   function fill(el,d){var L=[["State code","state_code"],["Name","name"],["INEC number","inec_no"],["Bank","bank_name"],["Account number","account_no"],["Phone","phone"],["PPA","ppa"],["Email","email"]];
-    el.innerHTML="";L.forEach(function(p){var d2=document.createElement("div");var sp=document.createElement("span");sp.textContent=p[0];var bb=document.createElement("b");bb.textContent=d[p[1]]||"";d2.appendChild(sp);d2.appendChild(bb);el.appendChild(d2);});}
+    el.innerHTML="";L.forEach(function(p){var d2=document.createElement("div");var sp=document.createElement("span");sp.textContent=p[0];var bb=document.createElement("b");bb.textContent=d[p[1]]||(p[1]==="inec_no"?"Not provided":"");d2.appendChild(sp);d2.appendChild(bb);el.appendChild(d2);});}
   function showErr(t){var e=$("err");e.textContent=t;e.style.display=t?"block":"none";if(t)e.scrollIntoView({behavior:"smooth",block:"center"});}
   $("f").addEventListener("submit",function(ev){
     ev.preventDefault();showErr("");
